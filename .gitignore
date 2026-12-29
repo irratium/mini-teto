@@ -1,0 +1,17 @@
+# Cargo / build artifacts
+/target/
+/dist/
+/.wine-build/
+/windows/*.log
+
+# Runtime files
+mini-teto.lock
+*.log
+*.tmp
+*.swp
+*~
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,11 +1,11 @@
 name: Windows installer
 
-# Builds mini-teto-setup.exe on GitHub's own Windows machines: nobody needs Python installed.
-# Runs only on a version tag (git tag v1.1.0 && git push origin v1.1.0) or by hand from the Actions tab.
+# Builds mini-teto-setup.exe on GitHub's own Windows machines.
+# Runs only on a version tag (git tag v2.0.0 && git push origin v2.0.0) or by hand from the Actions tab.
 # The installer ends up in a GitHub Release (tags) and in the run's Artifacts.
 on:
   push:
-    tags: ["v*"]          # only when you push a tag like v1.1.0 (not on every commit)
+    tags: ["v*"]          # only when you push a tag like v2.0.0 (not on every commit)
   workflow_dispatch:      # or by hand: Actions -> Windows installer -> Run workflow
 
 permissions:
@@ -16,14 +16,18 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: msys2/setup-msys2@v2
         with:
-          python-version: "3.12"
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-rust
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
-      - name: Build the exe
-        shell: cmd
-        run: windows\build.bat exe
+      - name: Build the Rust exe
+        shell: msys2 {0}
+        run: bash windows/build.sh
       - name: Build the installer
         shell: pwsh
         run: |

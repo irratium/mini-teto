@@ -1,5 +1,5 @@
 #define AppName "mini Teto"
-#define AppVersion "1.1.0"
+#define AppVersion "2.0.0"
 
 [Setup]
 AppId={{B5F1B0F2-5C4C-4C79-9A4E-6D1E5F3A7C21}
@@ -13,7 +13,6 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
 OutputBaseFilename=mini-teto-setup
-SetupIconFile=mini-teto.ico
 UninstallDisplayIcon={app}\mini-teto.exe
 Compression=lzma2
 SolidCompression=yes
@@ -44,7 +43,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 Name: "fonts"; Description: "{cm:Fonts}"
 
 [Files]
-Source: "..\dist\mini-teto.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\mini-teto-windows\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{tmp}\Fredoka.ttf"; DestDir: "{app}\fonts"; Flags: external ignoreversion skipifsourcedoesntexist; Tasks: fonts
 Source: "{tmp}\Nunito.ttf"; DestDir: "{app}\fonts"; Flags: external ignoreversion skipifsourcedoesntexist; Tasks: fonts
 Source: "{tmp}\NotoSansJP.ttf"; DestDir: "{app}\fonts"; Flags: external ignoreversion skipifsourcedoesntexist; Tasks: fonts

@@ -1,32 +1,52 @@
 #!/usr/bin/env bash
-# Положи рядом со скачанными файлами и запусти:  bash wine-build.sh
-set -e
-[ -f app.py ] || [ -d mini_teto ] || { echo "Запусти меня в папке, где лежит app.py"; exit 1; }
+set -euo pipefail
 
-# пакет Python обязан лежать в папке mini_teto, windows/ нужна сборке
-if [ ! -d mini_teto ]; then
-    mkdir mini_teto windows
-    mv __init__.py __main__.py app.py lines.py sound.py winplat.py mini_teto/
-    mv build.bat make_icon.py mini_teto_win.py mini-teto.iss windows/
-fi
-[ -d sprites ] || cp -r ~/.local/share/mini-teto/sprites . || { echo "Нет спрайтов: положи сюда папку sprites"; exit 1; }
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUILD="$ROOT/.wine-build"
+MSYS="$BUILD/msys64/msys64"
+PREFIX="$BUILD/prefix"
+ARCHIVE="$BUILD/msys2-base-x86_64.tar.xz"
+MSYS_BASH="$MSYS/usr/bin/bash.exe"
 
-PYV=python-3.12.8-amd64.exe
-PYDIR="C:\\users\\$USER\\AppData\\Local\\Programs\\Python\\Python312"
-export WINEPATH="$PYDIR;$PYDIR\\Scripts"
-
-if ! wine python --version >/dev/null 2>&1; then
-    wget -q --show-progress -O "$PYV" "https://www.python.org/ftp/python/3.12.8/$PYV"
-    wine "$PYV" /quiet InstallAllUsers=0 Include_tcltk=1 || true
-    wineserver -k || true
-    if ! wine python --version; then
-        echo "Python не встал в Wine. Установщик оставил здесь: $PYV (запусти его вручную: wine $PYV)"
-        exit 1
-    fi
-    rm -f "$PYV"
+mkdir -p "$BUILD"
+if [[ ! -f "$MSYS_BASH" ]]; then
+    command -v curl >/dev/null || { echo "Missing curl."; exit 1; }
+    command -v bsdtar >/dev/null || { echo "Missing bsdtar."; exit 1; }
+    curl -L --fail --show-error -o "$ARCHIVE" \
+        "https://github.com/msys2/msys2-installer/releases/download/nightly-x86_64/msys2-base-x86_64-latest.tar.xz"
+    rm -rf "$BUILD/msys64"
+    mkdir -p "$BUILD/msys64"
+    bsdtar -xf "$ARCHIVE" -C "$BUILD/msys64"
 fi
 
-wine cmd /c 'windows\build.bat'
-echo
-echo "Готово: dist/mini-teto.exe. Запускаю..."
-wine dist/mini-teto.exe
+export WINEPREFIX="$PREFIX"
+WINEDEBUG=-all wineboot -u >/dev/null 2>&1 || true
+
+if [[ -f "$MSYS/etc/pacman.d/mirrorlist.mingw" ]]; then
+    sed -i 's#^Server = https://mirror.msys2.org/mingw/.*#Server = https://mirror.yandex.ru/mirrors/msys2/mingw/$repo/#' \
+        "$MSYS/etc/pacman.d/mirrorlist.mingw"
+fi
+if [[ -f "$MSYS/etc/pacman.d/mirrorlist.msys" ]]; then
+    sed -i 's#^Server = https://mirror.msys2.org/msys/.*#Server = https://mirror.yandex.ru/mirrors/msys2/msys/$arch/#' \
+        "$MSYS/etc/pacman.d/mirrorlist.msys"
+fi
+grep -q '^DisableDownloadTimeout$' "$MSYS/etc/pacman.conf" 2>/dev/null || \
+    sed -i '/^ParallelDownloads/a DisableDownloadTimeout' "$MSYS/etc/pacman.conf" 2>/dev/null || true
+
+WINEDEBUG=-all wine "$MSYS_BASH" -lc '
+    set -e
+    export MSYSTEM=MINGW64
+    . /etc/profile
+    pacman -Sy --noconfirm
+    pacman -S --needed --noconfirm mingw-w64-x86_64-toolchain mingw-w64-x86_64-rust
+'
+
+export MINI_TETO_BUILD_ROOT
+MINI_TETO_BUILD_ROOT="$(WINEDEBUG=-all winepath -w "$ROOT" | tr -d '\r')"
+MSYSTEM=MINGW64 WINEDEBUG=-all wine "$MSYS_BASH" -lc '
+    set -e
+    cd "$(cygpath -u "$MINI_TETO_BUILD_ROOT")"
+    bash windows/build.sh
+'
+
+echo "Windows build: $ROOT/dist/mini-teto-windows/mini-teto.exe"
